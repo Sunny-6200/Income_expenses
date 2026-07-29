@@ -15,8 +15,9 @@ import Expenses from './Components/Expenses/Expenses';
 import HomePage from './Components/Home/HomePage';
 import UserAbout from './Components/About/About.js';
 import MonthlyReport from './Components/Report/MonthlyReport';
-import { createAuthorizedClient } from './utils/adminApi';
+import { clearStoredAuth, createAuthorizedClient } from './utils/adminApi';
 import { adminMenuItems, userMenuItems } from './utils/menuItems';
+import { useGlobalContext } from './context/globalContext';
 
 const AUTH_STORAGE_KEY = 'pocket-buddy-admin-auth';
 const THEME_STORAGE_KEY = 'expense-tracker-theme';
@@ -83,6 +84,7 @@ const getPrivatePageId = (portal) => {
 };
 
 function App() {
+  const { resetTransactions } = useGlobalContext();
   const [active, setActive] = useState(1);
   const [themeMode, setThemeMode] = useState(() => {
     const storedTheme = localStorage.getItem(THEME_STORAGE_KEY);
@@ -137,11 +139,12 @@ function App() {
         return nextAuth;
       });
     } catch (error) {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
+      clearStoredAuth();
+      resetTransactions();
       setUser(null);
       setActive(1);
     }
-  }, [user?.token, user?.portal]);
+  }, [resetTransactions, user?.token, user?.portal]);
 
   useEffect(() => {
     document.body.dataset.theme = themeMode;
@@ -183,12 +186,14 @@ function App() {
     const normalizedAuth = normalizeStoredAuth(authPayload);
 
     if (!normalizedAuth) {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
+      clearStoredAuth();
+      resetTransactions();
       setUser(null);
       return;
     }
 
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(normalizedAuth));
+    resetTransactions();
     setUser(normalizedAuth);
   };
 
@@ -196,17 +201,20 @@ function App() {
     const normalizedAuth = normalizeStoredAuth(nextAuth);
 
     if (!normalizedAuth) {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
+      clearStoredAuth();
+      resetTransactions();
       setUser(null);
       return;
     }
 
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(normalizedAuth));
+    resetTransactions();
     setUser(normalizedAuth);
   };
 
   const handleSignOut = () => {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
+    clearStoredAuth();
+    resetTransactions();
     setUser(null);
     setActive(1);
   };
@@ -231,15 +239,15 @@ function App() {
 
     switch (active) {
       case 1:
-        return <Dashboard pageTitle="Dashboard" onNavigate={setActive} />;
+        return <Dashboard key={`dashboard-${user?.token || 'guest'}`} pageTitle="Dashboard" onNavigate={setActive} />;
       case 2:
-        return <Income />;
+        return <Income key={`income-${user?.token || 'guest'}`} />;
       case 3:
-        return <Expenses />;
+        return <Expenses key={`expenses-${user?.token || 'guest'}`} />;
       case 4:
-        return <UserAbout currentUser={user.user} />;
+        return <UserAbout key={`about-${user?.token || 'guest'}`} currentUser={user.user} />;
       case 5:
-        return <MonthlyReport />;
+        return <MonthlyReport key={`reports-${user?.token || 'guest'}`} />;
       default:
         return <Dashboard />;
     }

@@ -1,7 +1,5 @@
 import React, { useContext, useState, useCallback } from "react"
-import axios from 'axios'
-
-const BASE_URL = "http://localhost:5000/api/v1/";
+import { getAuthenticatedClient, getStoredAuth } from '../utils/adminApi'
 
 const GlobalContext = React.createContext()
 
@@ -14,6 +12,13 @@ export const GlobalProvider = ({ children }) => {
     // ─── Helpers ────────────────────────────────────────────────────────────
     const clearError = () => setError(null)
 
+    const resetTransactions = useCallback(() => {
+        setIncomes([])
+        setExpenses([])
+        setError(null)
+        setLoading(false)
+    }, [])
+
     const handleError = (err) => {
         const message =
             err?.response?.data?.message ||
@@ -22,12 +27,27 @@ export const GlobalProvider = ({ children }) => {
         setError(message)
     }
 
+    const getClient = () => getAuthenticatedClient()
+
+    const hasActiveAuth = () => {
+        const auth = getStoredAuth()
+        return Boolean(auth?.token)
+    }
+
     // ─── Income ─────────────────────────────────────────────────────────────
     const getIncomes = useCallback(async () => {
+        const client = getClient()
+
+        if (!hasActiveAuth()) {
+            setIncomes([])
+            setError(null)
+            return
+        }
+
         setLoading(true)
         try {
-            const { data } = await axios.get(`${BASE_URL}get-incomes`)
-            setIncomes(data)
+            const { data } = await client.get('/get-incomes')
+            setIncomes(Array.isArray(data) ? data : [])
         } catch (err) {
             handleError(err)
         } finally {
@@ -36,9 +56,10 @@ export const GlobalProvider = ({ children }) => {
     }, [])
 
     const addIncome = async (income) => {
+        const client = getClient()
         setLoading(true)
         try {
-            await axios.post(`${BASE_URL}add-income`, income)
+            await client.post('/add-income', income)
             await getIncomes()
         } catch (err) {
             handleError(err)
@@ -48,9 +69,10 @@ export const GlobalProvider = ({ children }) => {
     }
 
     const deleteIncome = async (id) => {
+        const client = getClient()
         setLoading(true)
         try {
-            await axios.delete(`${BASE_URL}delete-income/${id}`)
+            await client.delete(`/delete-income/${id}`)
             await getIncomes()
         } catch (err) {
             handleError(err)
@@ -64,10 +86,18 @@ export const GlobalProvider = ({ children }) => {
 
     // ─── Expenses ───────────────────────────────────────────────────────────
     const getExpenses = useCallback(async () => {
+        const client = getClient()
+
+        if (!hasActiveAuth()) {
+            setExpenses([])
+            setError(null)
+            return
+        }
+
         setLoading(true)
         try {
-            const { data } = await axios.get(`${BASE_URL}get-expenses`)
-            setExpenses(data)
+            const { data } = await client.get('/get-expenses')
+            setExpenses(Array.isArray(data) ? data : [])
         } catch (err) {
             handleError(err)
         } finally {
@@ -75,10 +105,11 @@ export const GlobalProvider = ({ children }) => {
         }
     }, [])
 
-    const addExpense = async (expense) => {          // ← renamed param: income → expense
+    const addExpense = async (expense) => {
+        const client = getClient()
         setLoading(true)
         try {
-            await axios.post(`${BASE_URL}add-expense`, expense)
+            await client.post('/add-expense', expense)
             await getExpenses()
         } catch (err) {
             handleError(err)
@@ -88,9 +119,10 @@ export const GlobalProvider = ({ children }) => {
     }
 
     const deleteExpense = async (id) => {
+        const client = getClient()
         setLoading(true)
         try {
-            await axios.delete(`${BASE_URL}delete-expense/${id}`)
+            await client.delete(`/delete-expense/${id}`)
             await getExpenses()
         } catch (err) {
             handleError(err)
@@ -153,6 +185,7 @@ export const GlobalProvider = ({ children }) => {
             totalBalance,
             transactionHistory,
             clearError,
+            resetTransactions,
             setError,
         }}>
             {children}
